@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-flight-recorder"
+version = "0.1.0"
+description = "Turn Claude Code and Codex CLI session logs into an offline, searchable, replayable timeline."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Camden Bentley" }]
+requires-python = ">=3.9"
+keywords = ["claude-code","codex","ai-agents","debugging","cli","logs"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.13",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/camdenbentley/agent-flight-recorder"
+Issues = "https://github.com/camdenbentley/agent-flight-recorder/issues"
+
+[project.scripts]
+agent-flight-recorder = "agent_flight_recorder.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
