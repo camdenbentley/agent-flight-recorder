@@ -152,13 +152,21 @@ class Event:
     is_error: bool = False
     result_timestamp: Optional[str] = None
     sidechain: bool = False
+    origin: str = ""
+    origin_source: str = ""
+    record_id: str = field(default="", repr=False)
 
     @property
     def paths(self) -> List[str]:
         return [f.path for f in self.files]
 
     def to_dict(self) -> Dict[str, Any]:
-        return asdict(self)
+        data = asdict(self)
+        data.pop("record_id", None)
+        for name in ("origin", "origin_source"):
+            if not data[name]:
+                data.pop(name)
+        return data
 
 
 @dataclass
@@ -174,6 +182,7 @@ class Session:
     warnings: List[str] = field(default_factory=list)
     timestamps: List[str] = field(default_factory=list, repr=False)
     metadata: List[Event] = field(default_factory=list)
+    merged_sources: List[Dict[str, Any]] = field(default_factory=list)
 
     def time_bounds(self):
         values = self.timestamps or [e.timestamp for e in self.events if e.timestamp]
@@ -193,7 +202,7 @@ class Session:
         counts: Dict[str, int] = {}
         for e in events:
             counts[e.type] = counts.get(e.type, 0) + 1
-        return {
+        data = {
             "id": self.id,
             "agent": self.agent,
             "source": self.source,
@@ -210,6 +219,9 @@ class Session:
             "counts": counts,
             "warnings": len(self.warnings),
         }
+        if self.merged_sources:
+            data["merged_sources"] = [dict(x) for x in self.merged_sources]
+        return data
 
     def to_dict(self) -> Dict[str, Any]:
         return {"session": self.summary(), "events": [e.to_dict() for e in self.events],

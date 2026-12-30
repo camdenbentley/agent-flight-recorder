@@ -193,6 +193,21 @@ agent-flight-recorder replay latest --interactive
 
 Replay only reads the log. It never runs recorded commands or modifies your project.
 
+### Subagents and resumed sessions
+
+Add `--include-subagents` to `timeline`, `files`, `replay`, or `export` to merge Claude Code's `<session>/subagents/` transcripts, including nested ones, into one chronological timeline. Each event keeps its source, and subagent activity is counted in file summaries and failure diagnosis.
+
+
+Use `--merge SESSION` (repeatable) to include another Claude Code or Codex session. When resumed or forked Claude Code sessions copy earlier records, records with the same UUID appear only once.
+
+```sh
+agent-flight-recorder timeline ~/.claude/projects/my-project/SESSION.jsonl --include-subagents
+agent-flight-recorder replay latest --include-subagents
+agent-flight-recorder export first.jsonl --merge second.jsonl --format html -o session-report.html
+```
+
+An unreadable subagent transcript is skipped with a warning. `latest` selects the most recent main session rather than one of its subagent transcripts.
+
 ### Export
 
 ```sh
@@ -204,6 +219,8 @@ agent-flight-recorder export latest --format json > session-report.json
 The HTML report is a single self-contained file with search, type filters, diff highlighting, and a summary of the first failure. It loads no external resources. Exports accept the same filters as `timeline`.
 
 ## Options
+
+`timeline`, `files`, `replay`, and `export` also accept `--include-subagents` and `--merge SESSION`; see [Subagents and resumed sessions](#subagents-and-resumed-sessions).
 
 ### Common options
 

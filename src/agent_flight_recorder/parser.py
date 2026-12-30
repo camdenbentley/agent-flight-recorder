@@ -1067,6 +1067,11 @@ def parse_records(records: List[Tuple[int, dict]], source: str = "<memory>",
             del session.events[start:]
             session.warnings.append(f"line {number}: kept malformed record as generic event ({type(exc).__name__})")
             builder.generic(record if isinstance(record, dict) else {}, "malformed " + string(record.get("type")))
+        if detected == "claude":
+            uid = record.get("uuid")
+            if isinstance(uid, str) and uid:
+                for n, event in enumerate(session.events[start:]):
+                    event.record_id = f"{uid}:{n}"
 
     if isinstance(builder, CodexParser):
         builder.finish_session()

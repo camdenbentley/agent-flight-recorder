@@ -110,6 +110,12 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("-o", "--output", metavar="FILE", help="write to FILE instead of stdout")
     c.add_argument("--force", action="store_true", help="overwrite an existing output file, never the input")
     c.add_argument("--include-metadata", action="store_true", help="include hidden bookkeeping and context records")
+    for name in ("timeline", "files", "replay", "export"):
+        target = sub.choices[name]
+        target.add_argument("--include-subagents", action="store_true",
+                            help="merge Claude Code transcripts from <session>/subagents/ into this timeline")
+        target.add_argument("--merge", action="append", default=[], metavar="SESSION",
+                            help="merge another session, such as a resumed or forked session (repeatable)")
     return p
 
 
@@ -229,6 +235,12 @@ def run(args: argparse.Namespace) -> int:
         return 0
 
     original = resolve(args.session, args.root, args.agent)
+    merged_inputs: List[str] = []
+    if getattr(args, "include_subagents", False) or getattr(args, "merge", []):
+        from .merge import merge_sessions
+        others = [resolve(x, args.root, args.agent) for x in args.merge]
+        original = merge_sessions(original, args.include_subagents, others)
+        merged_inputs = [x["source"] for x in original.merged_sources]
     s = prepare(original)
 
     if args.command == "timeline":
@@ -278,6 +290,9 @@ def run(args: argparse.Namespace) -> int:
         events = selected_events(s, args) if filtered else None
         content = export_session(s, fmt, events)
         if args.output:
+            for extra_source in merged_inputs:
+                if same_file(Path(args.output).expanduser(), Path(extra_source)):
+                    raise RecorderError(f"{args.output}: refusing to overwrite the input session")
             save(args.output, content, original.source, args.force)
             print(f"Wrote {fmt} report to {safe(args.output)}", file=sys.stderr)
         else:

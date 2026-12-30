@@ -106,16 +106,36 @@ def resolve(selector: str, roots: Optional[Sequence[str]] = None, agent: str = "
     if agent != "auto":
         sessions = [s for s in sessions if s.agent == agent]
     if selector == "latest":
+        from .merge import is_subagent_file
         known = [s for s in sessions if s.agent != "unknown"]
         if not known:
             raise RecorderError("no sessions found; pass a session file or --root DIR")
+        main_sessions = [s for s in known if not (s.agent == "claude" and is_subagent_file(Path(s.source)))]
+        known = main_sessions or known
         return max(known, key=lambda s: (s.time_bounds()[1] or s.time_bounds()[0] or "", s.source))
 
+    from .merge import is_subagent_file, stem
     exact = [s for s in sessions if s.id == selector or Path(s.source).name in
              (selector, selector + ".jsonl", selector + ".jsonl.gz")]
     if len(exact) == 1:
         return exact[0]
+    if len(exact) > 1:
+        # The parent and its subagents share a sessionId; prefer the transcript
+        # whose own filename identifies the requested session.
+        own = [s for s in exact if stem(Path(s.source)) == selector or
+               (not is_subagent_file(Path(s.source)) and s.id == selector)]
+        named = [s for s in exact if Path(s.source).name in
+                 (selector, selector + ".jsonl", selector + ".jsonl.gz")]
+        if len(named) == 1:
+            return named[0]
+        if len(own) == 1:
+            return own[0]
     matches = exact or [s for s in sessions if s.id.startswith(selector)]
+    if not exact and len(matches) > 1:
+        main_matches = [s for s in matches if not (s.agent == "claude" and is_subagent_file(Path(s.source)))]
+        if len(main_matches) == 1 and all(
+                s.id == main_matches[0].id for s in matches):
+            matches = main_matches
     if len(matches) == 1:
         return matches[0]
     if len(matches) > 1:

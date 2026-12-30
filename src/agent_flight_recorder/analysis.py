@@ -52,7 +52,11 @@ def filter_events(s: Session, types: Optional[Sequence[str]] = None, path: str =
         except re.error as exc:
             raise RecorderError(f"invalid --grep regular expression: {exc}") from exc
     source = list(s.events)
-    if include_metadata or "metadata" in wanted:
+    if (include_metadata or "metadata" in wanted) and s.merged_sources:
+        from .merge import chronological
+        combined = chronological([list(enumerate(s.events)), list(enumerate(s.metadata))])
+        source = combined
+    elif (include_metadata or "metadata" in wanted):
         # Insert metadata by source line while preserving the order of visible events.
         merged: List[Event] = []
         meta = sorted(s.metadata, key=lambda e: e.line)

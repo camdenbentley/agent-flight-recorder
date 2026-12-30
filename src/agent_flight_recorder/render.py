@@ -82,10 +82,13 @@ def table(headers: Sequence[str], rows: Sequence[Sequence[Any]]) -> str:
 
 def header(s: Session) -> str:
     info = s.summary()
-    return safe(f"{s.agent} session {s.id}\n"
-                f"Project: {s.project or 'unknown'} | Start: {full_time(info['start'])} | "
-                f"Duration: {duration(info['duration_seconds'])} | "
-                f"Events: {info['event_count']} | Errors: {info['errors']}")
+    text = (f"{s.agent} session {s.id}\n"
+            f"Project: {s.project or 'unknown'} | Start: {full_time(info['start'])} | "
+            f"Duration: {duration(info['duration_seconds'])} | "
+            f"Events: {info['event_count']} | Errors: {info['errors']}")
+    if s.merged_sources:
+        text += "\nMerged: " + ", ".join(x["label"] for x in s.merged_sources)
+    return safe(text)
 
 
 def event_line(e: Event, color: bool = False, width: int = 120) -> str:
@@ -98,7 +101,9 @@ def event_line(e: Event, color: bool = False, width: int = 120) -> str:
     elif e.status in ("pending", "running"):
         status = " [no result]" if e.status == "pending" else " [running]"
     if e.sidechain:
-        status += " [subagent]"
+        status += " [subagent" + (": " + safe(e.origin) if e.origin else "") + "]"
+    elif e.origin:
+        status += " [session: " + safe(e.origin) + "]"
     prefix = f"{number}  {clock(e.timestamp)}  "
     kind = f"{e.type:<17}"
     body = safe(e.summary)
@@ -111,6 +116,8 @@ def event_line(e: Event, color: bool = False, width: int = 120) -> str:
 def detail_sections(e: Event) -> List[tuple]:
     """Return (label, content) sections describing an event."""
     sections = []
+    if e.origin_source:
+        sections.append(("source", f"{e.origin_source} (line {e.line})"))
     if e.command:
         sections.append(("command", e.command))
     if e.text and not (e.files and e.tool == "apply_patch"):
@@ -252,13 +259,14 @@ def redact_session(s: Session) -> Session:
     for name in ("id", "source", "project", "title", "branch", "version"):
         setattr(result, name, walk(getattr(result, name)))
     for e in result.events + result.metadata:
-        for name in ("summary", "tool", "text", "command", "output"):
+        for name in ("summary", "tool", "text", "command", "output", "origin", "origin_source"):
             setattr(e, name, walk(getattr(e, name)))
         e.input = walk(e.input)
         for f in e.files:
             f.path = walk(f.path)
             f.diff = walk(f.diff)
     result.warnings = walk(result.warnings)
+    result.merged_sources = walk(result.merged_sources)
     return result
 
 
@@ -336,6 +344,8 @@ def render_markdown(s: Session, events: List[Event]) -> str:
         flag = " — ERROR" if e.is_error else ""
         if e.exit_code is not None:
             flag += f" (exit {e.exit_code})"
+        if e.origin:
+            flag += f" — {'subagent ' if e.sidechain else 'session '}{md_cell(e.origin)}"
         out += [f"### {label}: {e.type}{flag}", "",
                 f"*{full_time(e.timestamp)}* · source line {e.line}", "",
                 md_cell(e.summary), ""]
@@ -448,6 +458,8 @@ def render_html(s: Session, events: List[Event]) -> str:
             flag = ' <span class="err">ERROR</span>'
         if e.exit_code is not None:
             flag += f' <span class="muted">exit {e.exit_code}</span>'
+        if e.origin:
+            flag += f' <span class="muted">[{"subagent" if e.sidechain else "session"}: {h(e.origin)}]</span>'
         is_open = " open" if d and e is d["failure"] else ""
         out.append(f'<details class="event{" failed" if e.is_error else ""}"{anchor} data-type="{h(e.type)}" '
                    f'data-error="{1 if e.is_error else 0}"{is_open}><summary>'
